@@ -12,11 +12,11 @@ const errorHandler = (err, req, res, next) => {
         });
     }
 
-    // Multer file type error
-    if (err.message && err.message.startsWith('Only PDF files are allowed')) {
+    // Multer file type error (from upload.js or similar)
+    if (err.message && (err.message.startsWith('Unsupported file type') || err.message.startsWith('Only PDF files are allowed'))) {
         return res.status(400).json({
             success: false,
-            message: 'Only PDF files are supported. Please upload a .pdf file.'
+            message: 'Unsupported file type. Please upload a supported format (PDF, PPT, JPG, PNG, WebP).'
         });
     }
 
@@ -45,9 +45,14 @@ const errorHandler = (err, req, res, next) => {
         });
     }
 
-    res.status(error.statusCode || 500).json({
+    // In production, sanitize 500 errors to prevent leaking sensitive paths or DB messages
+    const isProduction = process.env.NODE_ENV === 'production';
+    const statusCode = error.statusCode || 500;
+
+    res.status(statusCode).json({
         success: false,
-        message: error.message || 'Server Error'
+        message: (isProduction && statusCode === 500) ? 'Internal Server Error' : (error.message || 'Server Error'),
+        ...(isProduction ? {} : { stack: err.stack })
     });
 };
 

@@ -115,5 +115,52 @@ const calculatePrice = (options, pricingConfig = null) => {
     };
 };
 
+/**
+ * Determine the file type category from its extension
+ * @param {string} filename - Original filename
+ * @returns {string} 'pdf' | 'ppt' | 'pptx' | 'image'
+ */
+const getFileType = (filename) => {
+    const ext = filename.split('.').pop().toLowerCase();
+    if (ext === 'pdf') return 'pdf';
+    if (ext === 'ppt') return 'ppt';
+    if (ext === 'pptx') return 'pptx';
+    return 'image'; // jpg, jpeg, png, webp
+};
 
-module.exports = { getPageCount, calculatePrintPages, calculatePrice };
+/**
+ * Get page count for any supported file type
+ * @param {string} filePath - Path to the file
+ * @param {string} filename - Original filename (to detect extension)
+ * @returns {Promise<number>} Number of pages
+ */
+const getFilePageCount = async (filePath, filename) => {
+    const fileType = getFileType(filename);
+    if (fileType === 'pdf') {
+        return getPageCount(filePath);
+    }
+    // PPT and images default to 1 page
+    return 1;
+};
+
+/**
+ * Get the MIME type for a file based on extension
+ * @param {string} filename - Original filename
+ * @returns {string} MIME type string
+ */
+const getMimeType = (filename) => {
+    const ext = filename.split('.').pop().toLowerCase();
+    const mimeMap = {
+        pdf: 'application/pdf',
+        ppt: 'application/vnd.ms-powerpoint',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        png: 'image/png',
+        webp: 'image/webp',
+    };
+    return mimeMap[ext] || 'application/octet-stream';
+};
+
+
+module.exports = { getPageCount, calculatePrintPages, calculatePrice, getFileType, getFilePageCount, getMimeType };

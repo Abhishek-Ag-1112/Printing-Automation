@@ -1,6 +1,6 @@
 # 🖨️ SmartPrint - Online Print Queue System
 
-A full-stack web application for managing print orders at stationery shops. Students can upload PDFs, select print options, pay online, and collect prints without waiting in queues.
+A full-stack web application for managing print orders at stationery shops. Students can upload multiple documents (PDFs, PPTs, Images) or capture photos via device camera, configure per-file print options, pay online, and collect prints without waiting in queues. Live status tracking keeps everyone updated in real-time.
 
 ## 🏗️ Tech Stack
 
@@ -10,6 +10,7 @@ A full-stack web application for managing print orders at stationery shops. Stud
 | **Backend** | Node.js + Express |
 | **Database** | Supabase (PostgreSQL) |
 | **File Storage** | Supabase Storage |
+| **Real-Time** | Supabase Realtime |
 | **Authentication** | Firebase Google Auth |
 | **Payment** | Razorpay |
 | **Printer** | pdf-to-printer (Windows) |
@@ -30,7 +31,7 @@ A full-stack web application for managing print orders at stationery shops. Stud
 │   ├── middleware/
 │   │   ├── auth.js               # Firebase token verification
 │   │   ├── errorHandler.js       # Global error handler
-│   │   └── upload.js             # Multer PDF upload config
+│   │   └── upload.js             # Multer multi-file upload config
 │   ├── routes/
 │   │   ├── adminRoutes.js        # Protected admin routes
 │   │   ├── authRoutes.js         # Auth verification routes
@@ -48,7 +49,8 @@ A full-stack web application for managing print orders at stationery shops. Stud
 ├── frontend/
 │   ├── src/
 │   │   ├── config/
-│   │   │   └── firebase.js       # Firebase client config
+│   │   │   ├── firebase.js       # Firebase client config
+│   │   │   └── supabase.js       # Supabase Realtime client
 │   │   ├── components/
 │   │   │   └── Navbar.jsx
 │   │   ├── pages/
@@ -84,8 +86,9 @@ A full-stack web application for managing print orders at stationery shops. Stud
 
 1. Create a new project at [supabase.com](https://supabase.com)
 2. Go to **SQL Editor** and run the schema from `backend/config/schema.sql`
-3. Go to **Storage** → Create a new bucket called `pdfs` (private, 20MB limit, PDF only)
-4. Copy your **Project URL**, **Anon Key**, and **Service Role Key** from **Settings → API**
+3. Go to **Storage** → Create a new bucket called `pdfs` (private, 20MB limit)
+4. Go to **Database** → **Replication** → Enable `supabase_realtime` publication for the `orders` table
+5. Copy your **Project URL**, **Anon Key**, and **Service Role Key** from **Settings → API**
 
 ### 2. Firebase Setup
 
@@ -125,8 +128,10 @@ cd frontend
 npm install
 ```
 
-Update `frontend/src/config/firebase.js` with your Firebase web config, or set environment variables:
+Update `frontend/.env` with your Firebase config and Supabase public client config:
 ```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your_anon_key
 VITE_FIREBASE_API_KEY=your_api_key
 VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=your-project-id
@@ -199,20 +204,21 @@ Admin → Firebase Google Sign-In → Firebase ID Token → Backend verifies →
 ## 📱 Features
 
 ### Student
-- Drag & drop PDF upload (20MB limit)
-- Auto page detection
-- B&W / Color, Single / Double sided
-- Copies, page range, binding, urgent
-- Real-time price calculation
-- Razorpay payment
-- Order ID + Token Number
-- Status tracking
+- Drag & drop multi-file upload (PDF, PPT, JPG, PNG, WebP)
+- Device camera capture for quick document snapping
+- Auto page detection for documents
+- Independent per-file configurations (B&W/Color, Sided, Copies, Pages)
+- Branch & Semester tracking functionality
+- Real-time total cart calculation
+- Razorpay payment integration
+- Token generator + Order ID
+- Live real-time status tracking (no refresh needed)
 
 ### Admin
 - Google Sign-In authentication
 - Revenue dashboard with weekly chart
-- Order queue management
-- Status workflow (Paid → Printing → Ready → Completed)
+- Real-time order queue management (instant new order alerts)
+- Live status sync across all admin sessions
 - One-click print to printer
 - Urgent order highlighting
 - Order filtering & pagination

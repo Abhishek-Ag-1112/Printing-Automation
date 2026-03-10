@@ -12,7 +12,7 @@ exports.getOrders = async (req, res, next) => {
         const limitNum = parseInt(limit);
         const offset = (pageNum - 1) * limitNum;
 
-        let query = supabase.from('orders').select('*', { count: 'exact' });
+        let query = supabase.from('orders').select('order_id, token_number, student_name, student_email, student_phone, branch, semester, original_file_name, total_pages, print_type, sided, copies, binding, urgent, total_price, status, created_at, payment_status, transaction_id, payment_screenshot_url', { count: 'exact' });
 
         // Filter by status
         if (status && status !== 'all') {
@@ -93,7 +93,7 @@ exports.printOrder = async (req, res, next) => {
     try {
         const { data: order, error } = await supabase
             .from('orders')
-            .select('*')
+            .select('order_id, file_path, copies, sided, page_range, payment_status')
             .eq('order_id', req.params.orderId)
             .single();
 

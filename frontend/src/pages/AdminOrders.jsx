@@ -28,6 +28,7 @@ import {
     deleteOrder,
     verifyManualPayment,
 } from '../services/api';
+import supabase from '../config/supabase';
 
 // ─── Status helpers ────────────────────────────────────────────────────────────
 const statusColors = {
@@ -156,13 +157,52 @@ const AdminOrders = () => {
         }
     }, [currentPage, statusFilter, urgentFilter, soundOn, navigate]);
 
-    // Initial + poll every 30 s
+    // Initial fetch + Realtime subscription
     useEffect(() => {
         if (!user) return;
         fetchOrders();
-        const id = setInterval(() => fetchOrders({ silent: true }), 30000);
-        return () => clearInterval(id);
-    }, [user, fetchOrders]);
+
+        // Subscribe to INSERT + UPDATE on orders table
+        const channel = supabase
+            .channel('admin-orders-realtime')
+            .on(
+                'postgres_changes',
+                { event: 'INSERT', schema: 'public', table: 'orders' },
+                (payload) => {
+                    const newOrder = payload.new;
+                    if (!knownIds.current.has(newOrder.id || newOrder.order_id)) {
+                        knownIds.current.add(newOrder.id || newOrder.order_id);
+                        if (soundOn) playNewOrderSound();
+                        setNewBadge(n => n + 1);
+                        toast(`🛎️ New order arrived!`, {
+                            duration: 5000,
+                            style: {
+                                background: 'rgba(234,179,8,0.15)',
+                                color: '#fde68a',
+                                border: '1px solid rgba(234,179,8,0.3)',
+                                borderRadius: '12px',
+                                fontWeight: 600,
+                            },
+                        });
+                    }
+                    // Re-fetch to get properly filtered + paginated data
+                    fetchOrders({ silent: true });
+                }
+            )
+            .on(
+                'postgres_changes',
+                { event: 'UPDATE', schema: 'public', table: 'orders' },
+                () => {
+                    // Another admin changed a status — re-fetch to keep in sync
+                    fetchOrders({ silent: true });
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [user, fetchOrders, soundOn]);
 
     // ── Handlers ──────────────────────────────────────────────────────────────
     const handleStatusChange = async (orderId, newStatus) => {
@@ -381,6 +421,11 @@ const AdminOrders = () => {
                                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-surface-200/40">
                                                 <span>{order.student_name}</span>
                                                 <span>{order.student_email}</span>
+                                                {order.branch && (
+                                                    <span className="px-1.5 py-0.5 rounded-full bg-purple-500/10 text-purple-300">
+                                                        {order.branch}{order.semester ? ` • Sem ${order.semester}` : ''}
+                                                    </span>
+                                                )}
                                                 {order.transaction_id && (
                                                     <span className="text-blue-400 font-mono tracking-wider bg-blue-500/10 px-1.5 rounded">
                                                         UTR: {order.transaction_id}

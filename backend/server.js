@@ -129,6 +129,8 @@ async function initStorage() {
             'application/pdf',
             'application/x-pdf',
             'application/octet-stream',
+            'application/vnd.ms-powerpoint',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
             'image/jpeg',
             'image/jpg',
             'image/png',

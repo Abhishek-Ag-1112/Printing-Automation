@@ -19,12 +19,14 @@ const storage = multer.diskStorage({
 });
 
 // File filter — validate by extension only (more reliable than MIME type across OS/browsers)
+const ALLOWED_EXTENSIONS = ['.pdf', '.ppt', '.pptx', '.jpg', '.jpeg', '.png', '.webp'];
+
 const fileFilter = (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if (ext === '.pdf') {
+    if (ALLOWED_EXTENSIONS.includes(ext)) {
         cb(null, true);
     } else {
-        cb(new Error(`Only PDF files are allowed. Received file: ${file.originalname}`), false);
+        cb(new Error(`Unsupported file type. Allowed: PDF, PPT, JPG, PNG, WebP. Received: ${file.originalname}`), false);
     }
 };
 

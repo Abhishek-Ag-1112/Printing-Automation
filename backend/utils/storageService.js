@@ -8,9 +8,10 @@ const BUCKET = process.env.SUPABASE_STORAGE_BUCKET || 'pdfs';
  * Upload a file to Supabase Storage
  * @param {string} localPath - Local file path
  * @param {string} fileName - Storage file name
+ * @param {string} [contentType='application/pdf'] - MIME type of the file
  * @returns {Promise<string>} Storage path
  */
-const uploadToSupabase = async (localPath, fileName) => {
+const uploadToSupabase = async (localPath, fileName, contentType = 'application/pdf') => {
     try {
         const fileBuffer = fs.readFileSync(localPath);
 
@@ -21,7 +22,7 @@ const uploadToSupabase = async (localPath, fileName) => {
         const { data, error } = await supabase.storage
             .from(BUCKET)
             .upload(storagePath, fileBuffer, {
-                contentType: 'application/pdf',
+                contentType,
                 upsert: false,
             });
 

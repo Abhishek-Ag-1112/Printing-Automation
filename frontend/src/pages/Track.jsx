@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { HiOutlineMagnifyingGlass, HiOutlineClock, HiOutlinePrinter, HiOutlineCheckCircle, HiOutlineBolt, HiOutlineXCircle } from 'react-icons/hi2';
 import { trackOrder } from '../services/api';
+import supabase from '../config/supabase';
 
 const statusSteps = [
     { key: 'pending', label: 'Pending', icon: <HiOutlineClock className="w-5 h-5" /> },
@@ -17,6 +18,57 @@ const Track = () => {
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(false);
     const [notFound, setNotFound] = useState(false);
+    const [isLive, setIsLive] = useState(false);
+    const channelRef = useRef(null);
+
+    // ── Realtime subscription ────────────────────────────────────────────────
+    useEffect(() => {
+        if (!order?.order_id) {
+            // No order loaded → clean up any existing subscription
+            if (channelRef.current) {
+                supabase.removeChannel(channelRef.current);
+                channelRef.current = null;
+                setIsLive(false);
+            }
+            return;
+        }
+
+        // Subscribe to UPDATE events on this specific order
+        const channel = supabase
+            .channel(`track-${order.order_id}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'orders',
+                    filter: `order_id=eq.${order.order_id}`,
+                },
+                (payload) => {
+                    const updated = payload.new;
+                    setOrder((prev) => ({ ...prev, ...updated }));
+
+                    // Toast for key status changes
+                    const label = statusSteps.find(s => s.key === updated.status)?.label;
+                    if (label) {
+                        toast.success(`Status updated → ${label}`, { icon: '🔔' });
+                    }
+                }
+            )
+            .subscribe((status) => {
+                setIsLive(status === 'SUBSCRIBED');
+            });
+
+        channelRef.current = channel;
+
+        return () => {
+            supabase.removeChannel(channel);
+            channelRef.current = null;
+            setIsLive(false);
+        };
+    }, [order?.order_id]);
+
+    // ── Handlers ─────────────────────────────────────────────────────────────
 
     const handleTrack = async (e) => {
         e.preventDefault();
@@ -122,7 +174,23 @@ const Track = () => {
                         <div className="p-6 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
                             <div className="flex items-center justify-between mb-4">
                                 <div>
-                                    <p className="text-surface-200/40 text-sm">Order ID</p>
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-surface-200/40 text-sm">Order ID</p>
+                                        {/* Live badge */}
+                                        <AnimatePresence>
+                                            {isLive && (
+                                                <motion.span
+                                                    initial={{ opacity: 0, scale: 0.8 }}
+                                                    animate={{ opacity: 1, scale: 1 }}
+                                                    exit={{ opacity: 0, scale: 0.8 }}
+                                                    className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-500/15 border border-accent-500/30"
+                                                >
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-accent-400 animate-pulse"></span>
+                                                    <span className="text-accent-400 text-[10px] font-bold tracking-wide uppercase">Live</span>
+                                                </motion.span>
+                                            )}
+                                        </AnimatePresence>
+                                    </div>
                                     <p className="text-white font-bold text-lg font-display">{order.order_id}</p>
                                 </div>
                                 <div className="text-right">

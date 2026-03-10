@@ -13,8 +13,8 @@ const { getPricingConfig } = require('../controllers/adminController');
 // ── Public: get current pricing (used by Upload page price preview) ──────────
 router.get('/pricing', getPricingConfig);
 
-// Create new order (with file upload)
-router.post('/', upload.single('pdf'), createOrder);
+// Create new order (with multi-file upload)
+router.post('/', upload.array('files', 10), createOrder);
 
 // Calculate price preview
 router.post('/calculate-price', upload.single('pdf'), calculateOrderPrice);

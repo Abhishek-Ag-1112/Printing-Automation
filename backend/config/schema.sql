@@ -176,3 +176,59 @@ CREATE TABLE IF NOT EXISTS pricing_config (
 INSERT INTO pricing_config (id, bw_single, bw_double, color_single, color_double, binding_cost, urgent_multiplier)
 VALUES (1, 2, 3, 5, 8, 30, 1.5)
 ON CONFLICT (id) DO NOTHING;
+
+
+-- =========================================
+-- MIGRATION: Multi-File Orders & Student Metadata
+-- Run these SQL statements in Supabase SQL Editor
+-- =========================================
+
+-- 1. Add branch and semester columns to orders table
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS branch TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS semester INTEGER CHECK (semester >= 1 AND semester <= 8);
+
+-- 2. Create order_items table (one row per file in an order)
+CREATE TABLE IF NOT EXISTS order_items (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+
+  -- File Info
+  file_name TEXT NOT NULL,
+  original_file_name TEXT NOT NULL,
+  file_path TEXT NOT NULL,
+  file_size INTEGER NOT NULL,
+  file_type TEXT NOT NULL DEFAULT 'pdf' CHECK (file_type IN ('pdf', 'ppt', 'pptx', 'image')),
+  total_pages INTEGER DEFAULT 1,
+
+  -- Per-file Print Options
+  print_type TEXT DEFAULT 'bw' CHECK (print_type IN ('bw', 'color')),
+  sided TEXT DEFAULT 'single' CHECK (sided IN ('single', 'double')),
+  copies INTEGER DEFAULT 1 CHECK (copies >= 1 AND copies <= 100),
+  page_range TEXT DEFAULT 'all',
+  binding BOOLEAN DEFAULT false,
+
+  -- Per-file Price
+  price_per_page NUMERIC NOT NULL DEFAULT 0,
+  item_price NUMERIC NOT NULL DEFAULT 0,
+
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 3. Indexes for order_items
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
+
+-- 4. RLS for order_items
+ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Service role full access on order_items" ON order_items
+  FOR ALL USING (true) WITH CHECK (true);
+
+COMMENT ON TABLE order_items IS 'Individual file items within a multi-file print order';
+
+-- 5. Enable Realtime for orders table and allow anon read
+ALTER PUBLICATION supabase_realtime ADD TABLE orders;
+
+-- Allow anon to read orders (needed for Realtime tracking on the frontend)
+CREATE POLICY "Anon can view orders for tracking" ON orders
+  FOR SELECT TO anon USING (true);
+
